@@ -1,0 +1,35 @@
+{
+  "name": "smart-test-selection",
+  "version": "0.1.0",
+  "description": "Test impact analysis for UI tests: run only the Playwright tests a code change can affect, and prove it's safe.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nitesh00747/smart-test-selection.git"
+  },
+  "scripts": {
+    "app": "node app/server.js",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --import tsx --test \"test/*.test.ts\"",
+    "test:e2e": "playwright test",
+    "test:selected": "tsx src/cli.ts run",
+    "record": "tsx scripts/record.ts",
+    "select": "tsx src/cli.ts select",
+    "tia": "tsx src/cli.ts",
+    "bundle": "tsx scripts/bundle.ts",
+    "experiment": "tsx experiments/run.ts",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.25.12",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

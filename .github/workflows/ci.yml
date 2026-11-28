@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:unit
+
+  # Windows: recording and selected runs start processes differently there (npx.cmd, no VAR=1 syntax)
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run record
+      - run: npx tsx src/cli.ts stats
+      - name: A change selects and runs a subset
+        shell: bash
+        run: |
+          sed -i 's/TAX_RATE = 0.08/TAX_RATE = 0.080/' app/server/pricing.js  # same value, so the selected tests pass
+          npx tsx src/cli.ts run
+
+  # The front end as a minified bundle: coverage must come back through the source map
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: BUNDLE=1 npm run record
+      - name: Source files, not the bundle, are in the map
+        run: |
+          npx tsx src/cli.ts stats | tee -a "$GITHUB_STEP_SUMMARY"
+          npx tsx src/cli.ts stats | grep -q 'app/public/js/checkout.js'
+          ! npx tsx src/cli.ts stats | grep -q 'app/public/dist/'
+
+  # main: run the whole suite with coverage on, keep the map for pull requests, and check that the
+  # previous map would have selected every test that fails now
+  record:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - name: What would the previous map have selected?
+        uses: actions/cache/restore@v4
+        with:
+          path: .tia/map.json
+          key: tia-map-${{ github.event.before }}
+          restore-keys: tia-map-
+      - run: if [ -f .tia/map.json ]; then npx tsx src/cli.ts select --format json > "$RUNNER_TEMP/selection.json"; rm .tia/map.json; fi
+      - name: Full run with coverage
+        run: npm run record
+      - name: Audit selection
+        if: always() && hashFiles('test-results/results.json') != ''
+        run: |
+          if [ -f "$RUNNER_TEMP/selection.json" ]; then
+            npx tsx src/cli.ts audit "$RUNNER_TEMP/selection.json" test-results/results.json | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - run: npx tsx src/cli.ts stats >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@v4
+        with:
+          path: .tia/map.json
+          key: tia-map-${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
+
+  # pull requests: run only the tests the change can affect
+  selected:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # select diffs against the commit the map was recorded at
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/cache/restore@v4
+        with:
+          path: .tia/map.json
+          key: tia-map-${{ github.event.pull_request.base.sha }}
+          restore-keys: tia-map-
+      # The selector comes from the base branch, not from this pull request, so a PR can't change
+      # the rules it is judged by. (Its own changes to the tool are on the run-all list.)
+      - name: Trusted selector from the base branch
+        run: git worktree add --detach "$RUNNER_TEMP/tia-base" "${{ github.event.pull_request.base.sha }}"
+      - name: Run the selected tests
+        run: |
+          TIA="node --import tsx $RUNNER_TEMP/tia-base/src/cli.ts"
+          if [ ! -f .tia/map.json ]; then
+            echo "No coverage map yet: running everything." | tee -a "$GITHUB_STEP_SUMMARY"
+            npx playwright test
+            exit
+          fi
+          { echo '```'; $TIA select --format explain; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          $TIA run
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7

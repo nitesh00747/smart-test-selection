@@ -1,0 +1,8 @@
+[
+  { "id": "b1", "title": "The Quiet Harbor", "author": "Mira Okafor", "genre": "fiction", "price": 14.99 },
+  { "id": "b2", "title": "Patterns of Rain", "author": "Leo Brandt", "genre": "fiction", "price": 12.5 },
+  { "id": "b3", "title": "Practical Testing", "author": "Ana Ruiz", "genre": "tech", "price": 39.0 },
+  { "id": "b4", "title": "Systems at Scale", "author": "Ken Ito", "genre": "tech", "price": 45.0 },
+  { "id": "b5", "title": "A Short History of Maps", "author": "Ola Berg", "genre": "history", "price": 18.0 },
+  { "id": "b6", "title": "Bread and Time", "author": "Sami Haddad", "genre": "cooking", "price": 22.75 }
+]

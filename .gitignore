@@ -1,0 +1,6 @@
+node_modules
+test-results/
+playwright-report/
+.tia/
+experiments/results/*.tmp
+app/public/dist/
