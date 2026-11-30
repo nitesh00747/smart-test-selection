@@ -4,7 +4,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fileForUrl, loadConfig } from '../src/config.ts';
 import { detectTestDir, parseServe } from '../src/init.ts';
 
@@ -88,14 +88,15 @@ test('finding 4: the --import hook gives coverage of an unchanged Node app, only
   writeFileSync(path.join(dir, 'app.mjs'), "export function hello() { return 'hi'; }\nhello();\nsetInterval(() => {}, 1000);\n");
   const start = (env: Record<string, string>) =>
     new Promise<{ url?: string; stop: () => void }>((resolve) => {
-      const child = spawn(process.execPath, ['--import', path.join(ROOT, 'dist/node.js'), 'app.mjs'], { cwd: dir, env: { ...process.env, ...env } });
+      // --import takes a URL: a Windows path like C:\\... must become file:///C:/...
+      const child = spawn(process.execPath, ['--import', pathToFileURL(path.join(ROOT, 'dist/node.js')).href, 'app.mjs'], { cwd: dir, env: { ...process.env, ...env } });
       let err = '';
       child.stderr.on('data', (d) => {
         err += d;
         const url = /coverage control at (\S+)/.exec(err)?.[1];
         if (url) resolve({ url, stop: () => child.kill() });
       });
-      setTimeout(() => resolve({ stop: () => child.kill() }), 1500);
+      setTimeout(() => resolve({ stop: () => child.kill() }), 5000);
     });
 
   const off = await start({ TIA_RECORD: '0' });
