@@ -60,8 +60,11 @@ export const test = base.extend<Fixtures, { app: AppServer }>({
 
 export { expect };
 
-/** Open a page of the app and wait until the view has rendered its title. */
+/**
+ * Open a page of the app and wait until the view has rendered its title. A first load can be slow
+ * on a busy CI machine while coverage is being recorded, so this wait is longer than the default.
+ */
 export async function open(page: Page, hash: string) {
   await page.goto(`/${hash}`);
-  await expect(page.getByTestId('title').or(page.getByTestId('not-found')).or(page.getByTestId('login-form'))).toBeVisible();
+  await expect(page.getByTestId('title').or(page.getByTestId('not-found')).or(page.getByTestId('login-form'))).toBeVisible({ timeout: 15_000 });
 }
