@@ -10,6 +10,8 @@
  * Hunks that only touch comments, blank lines or indentation are dropped (`cosmetic`).
  */
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 
 export type FileChange = {
   file: string;
@@ -30,7 +32,19 @@ export type FileChange = {
   addedText: string[];
   /** A hunk adds or removes braces: code moved in or out of a function or rule, so line-level reasoning doesn't hold */
   restructured: boolean;
+  /** The changed JavaScript file no longer parses: everything that loads it breaks */
+  unparseable?: boolean;
 };
+
+/** Does a JavaScript file still parse? (node --check: ESM or CommonJS as Node would load it) */
+export function parses(file: string): boolean {
+  try {
+    execFileSync(process.execPath, ['--check', file], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Brace depth through some lines, outside strings and comments: where it ends, and the lowest it gets.
@@ -214,7 +228,11 @@ export function changesSince(base: string, cwd = process.cwd()): FileChange[] {
     .split('\n')
     .filter(Boolean)
     .map((file): FileChange => ({ file, status: 'added', baseLines: [], insertions: [], baseText: {}, cosmetic: 0, addedText: [], restructured: false }));
-  return [...tracked, ...untracked];
+  const all = [...tracked, ...untracked];
+  for (const c of all) {
+    if (c.status !== 'deleted' && /\.(m?js|cjs)$/.test(c.file) && existsSync(path.join(cwd, c.file)) && !parses(path.join(cwd, c.file))) c.unparseable = true;
+  }
+  return all;
 }
 
 /** Uncommitted changes (tracked or new files) under `cwd`. */

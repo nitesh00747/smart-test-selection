@@ -1,0 +1,28 @@
+body {
+  font-family: system-ui, sans-serif;
+  background: #f6f7fb;
+  margin: 0;
+}
+main {
+  max-width: 520px;
+  margin: 40px auto;
+  padding: 0 16px;
+}
+form {
+  display: flex;
+  gap: 8px;
+}
+input {
+  flex: 1;
+  padding: 8px;
+}
+.error {
+  color: #a11;
+}
+nav button.active {
+  font-weight: 700;
+}
+li.done span {
+  text-decoration: line-through;
+  color: #888;
+}

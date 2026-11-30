@@ -1,0 +1,94 @@
+name: Smart test selection
+description: Run only the Playwright tests a change can affect. On main, record which code each test runs; on pull requests, run just the affected tests.
+author: nitesh00747
+branding:
+  icon: target
+  color: green
+
+inputs:
+  mode:
+    description: '"record" (main: full run with coverage, saves the map, audits what selection would have skipped) or "select" (pull requests: run only the affected tests)'
+    required: true
+  working-directory:
+    description: Folder with .tia.json and playwright.config (for a project inside a bigger repo)
+    default: .
+  playwright-args:
+    description: Extra arguments for Playwright, e.g. --project=chromium
+    default: ''
+
+# Needs, before it: actions/checkout with fetch-depth: 0, setup-node, npm ci (with smart-test-selection
+# installed for the Playwright fixture), and the Playwright browsers.
+# The tool itself runs from this action's own copy (pinned by your `uses:` ref), not from the
+# pull request, so a pull request can't change the rules it is judged by.
+runs:
+  using: composite
+  steps:
+    - name: Check inputs
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+      run: |
+        case "$MODE" in record|select) ;; *) echo "::error::mode must be record or select, not '$MODE'"; exit 1 ;; esac
+
+    # ---- record (push to main) ----
+    - name: Previous coverage map
+      if: inputs.mode == 'record'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ inputs.working-directory }}/.tia/map.json
+        key: tia-map-${{ inputs.working-directory }}-${{ github.event.before }}
+        restore-keys: tia-map-${{ inputs.working-directory }}-
+    - name: What would selection have run for this push?
+      if: inputs.mode == 'record'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        if [ -f .tia/map.json ]; then
+          node "$GITHUB_ACTION_PATH/dist/cli.js" select --format json > "$RUNNER_TEMP/tia-selection.json"
+          rm .tia/map.json
+        fi
+    - name: Full run with coverage
+      if: inputs.mode == 'record'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PW_ARGS: ${{ inputs.playwright-args }}
+      run: node "$GITHUB_ACTION_PATH/dist/cli.js" record -- $PW_ARGS
+    - name: Audit selection
+      if: always() && inputs.mode == 'record'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        if [ -f "$RUNNER_TEMP/tia-selection.json" ] && [ -f test-results/results.json ]; then
+          node "$GITHUB_ACTION_PATH/dist/cli.js" audit "$RUNNER_TEMP/tia-selection.json" test-results/results.json | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
+    - name: Map summary
+      if: inputs.mode == 'record'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        { echo '```'; node "$GITHUB_ACTION_PATH/dist/cli.js" stats; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+    - name: Save coverage map
+      if: inputs.mode == 'record'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ inputs.working-directory }}/.tia/map.json
+        key: tia-map-${{ inputs.working-directory }}-${{ github.sha }}
+
+    # ---- select (pull requests) ----
+    - name: Latest coverage map
+      if: inputs.mode == 'select'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ inputs.working-directory }}/.tia/map.json
+        key: tia-map-${{ inputs.working-directory }}-${{ github.event.pull_request.base.sha }}
+        restore-keys: tia-map-${{ inputs.working-directory }}-
+    - name: Run the affected tests
+      if: inputs.mode == 'select'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PW_ARGS: ${{ inputs.playwright-args }}
+      run: |
+        { echo '```'; node "$GITHUB_ACTION_PATH/dist/cli.js" select --format explain; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        node "$GITHUB_ACTION_PATH/dist/cli.js" run -- $PW_ARGS

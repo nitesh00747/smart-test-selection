@@ -176,3 +176,7 @@ test('second review 2: a JS edit that adds or removes braces is judged as module
   assert.deepEqual(ids([ch('app/pricing.js', { baseLines: [11], addedText: ['  x(); }', 'globalThis.broken = 1;', 'function rest() {'], restructured: true })]), ['discount', 'tax']);
   assert.deepEqual(ids([ch('app/pricing.js', { insertions: [15], addedText: ['  }', 'boom();', '{'], restructured: false })]), ['tax'], 'balanced insertion inside a function: per test');
 });
+
+test('review: a changed file that no longer parses runs everything', () => {
+  assert.equal(ids([ch('app/pricing.js', { baseLines: [11], unparseable: true })]), 'all');
+});

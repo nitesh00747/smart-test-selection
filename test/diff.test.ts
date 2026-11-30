@@ -131,3 +131,18 @@ test("second review 3: the user's git config can't change the paths", () => {
   assert.deepEqual(changesSince(base, dir).map((c) => c.file), ['a.js']);
   rmSync(dir, { recursive: true, force: true });
 });
+
+test('review: changesSince flags JavaScript that no longer parses', () => {
+  const { dir, git } = repo();
+  writeFileSync(path.join(dir, 'ok.mjs'), 'export const a = 1;\n');
+  writeFileSync(path.join(dir, 'bad.mjs'), 'export const b = 1;\n');
+  git('add', '-A');
+  git('commit', '-qm', 'base');
+  const base = git('rev-parse', 'HEAD').trim();
+  writeFileSync(path.join(dir, 'ok.mjs'), 'export const a = 2;\n');
+  writeFileSync(path.join(dir, 'bad.mjs'), "export const b = { '&': !'x' ;\n");
+  const changes = changesSince(base, dir);
+  assert.equal(changes.find((c) => c.file === 'ok.mjs')?.unparseable, undefined);
+  assert.equal(changes.find((c) => c.file === 'bad.mjs')?.unparseable, true);
+  rmSync(dir, { recursive: true, force: true });
+});

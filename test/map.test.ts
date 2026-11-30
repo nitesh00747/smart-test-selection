@@ -20,6 +20,7 @@ function project() {
 }
 
 const fragment = (lines: [number, number][], moduleLines: [number, number][]): Fragment => ({
+  version: 2,
   id: 'e2e/a.spec.ts > t',
   title: 't',
   file: 'e2e/a.spec.ts',
@@ -53,9 +54,16 @@ test('finding 14: repeated recordings are merged (union of lines, intersection o
 
 test('finding 24: clear errors for no recording and for an old map', () => {
   const { dir } = project();
-  assert.throws(() => buildMap(dir), /Nothing recorded/);
+  assert.throws(() => buildMap(dir), /Nothing was recorded. Do your tests import/);
   assert.throws(() => readMap(dir), /No coverage map/);
   writeJson(path.join(dir, MAP_FILE), { version: 1, tests: [] });
   assert.throws(() => readMap(dir), /version 1; this tool reads version 2/);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('review: fragments from another version of the fixture are refused, with what to do', () => {
+  const { dir } = project();
+  writeJson(path.join(dir, FRAGMENTS_DIR, 'a.0.json'), { ...fragment([[1, 1]], [[1, 1]]), version: 1 });
+  assert.throws(() => buildMap(dir), /use the same smart-test-selection version for both/);
   rmSync(dir, { recursive: true, force: true });
 });

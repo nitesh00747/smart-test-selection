@@ -1,0 +1,24 @@
+{
+  "testDir": "tests",
+  "serve": [
+    {
+      "url": "/assets/",
+      "dir": "web/dist/"
+    },
+    {
+      "url": "/",
+      "dir": "web/"
+    }
+  ],
+  "servers": [
+    "http://127.0.0.1:9339"
+  ],
+  "recordArgs": [
+    "--workers=1"
+  ],
+  "runAll": [],
+  "ignore": [
+    "**/*.md",
+    "docs/**"
+  ]
+}

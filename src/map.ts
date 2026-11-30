@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import path from 'node:path';
 import { mergeRanges, mergeStructure, type FileStructure, type LineRanges } from './coverage.ts';
 import { dirtyFiles } from './diff.ts';
-import { loadConfig, type Config } from './select.ts';
+import { loadConfig, type Config } from './config.ts';
 
 export const MAP_VERSION = 2;
 
@@ -27,7 +27,7 @@ export type TestRecord = {
 };
 
 /** One recorded test window, as the recorder writes it */
-export type Fragment = TestRecord & { structure: Record<string, FileStructure> };
+export type Fragment = TestRecord & { version?: number; structure: Record<string, FileStructure>; unmapped?: string[] };
 
 export type CoverageMap = {
   version: typeof MAP_VERSION;
@@ -43,6 +43,8 @@ export type CoverageMap = {
   structure: Record<string, FileStructure>;
   /** The selection config at that commit. A pull request can't loosen it: it's read from here. */
   config: Config;
+  /** URLs the browser loaded that no `serve` mapping turns into a file (`tia doctor` reports them) */
+  unmapped?: string[];
 };
 
 export const TIA_DIR = '.tia';
@@ -78,14 +80,22 @@ export function buildMap(root = process.cwd()): CoverageMap {
   assertCleanTree(root);
   const dir = path.join(root, FRAGMENTS_DIR);
   const names = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')) : [];
-  if (!names.length) throw new Error(`Nothing recorded in ${FRAGMENTS_DIR}. Run: npm run record`);
+  if (!names.length) {
+    throw new Error(`Nothing was recorded. Do your tests import { test } from 'smart-test-selection/playwright' (or use withTia)? Check with: npx tia doctor`);
+  }
 
   const tests = new Map<string, TestRecord>();
   const structure: Record<string, FileStructure> = {};
   const runs = new Set<string>();
+  const unmapped = new Set<string>();
   for (const name of names) {
     const f = JSON.parse(readFileSync(path.join(dir, name), 'utf8')) as Fragment;
+    if (f.version !== MAP_VERSION) {
+      // e.g. CI pins one version of the action while the project installed another for the fixture
+      throw new Error(`The recording fixture wrote format ${f.version ?? 1}, this tia reads ${MAP_VERSION}: use the same smart-test-selection version for both (package.json and the action's ref)`);
+    }
     runs.add(name.split('.')[1] ?? '0');
+    for (const u of f.unmapped ?? []) unmapped.add(u);
     for (const [file, s] of Object.entries(f.structure)) structure[file] = mergeStructure(structure[file], s);
     const t = tests.get(f.id);
     if (!t) tests.set(f.id, { id: f.id, title: f.title, file: f.file, line: f.line, files: f.files, assets: f.assets });
@@ -105,6 +115,7 @@ export function buildMap(root = process.cwd()): CoverageMap {
     tests: [...tests.values()].sort((a, b) => a.id.localeCompare(b.id)),
     structure,
     config: loadConfig(path.join(root, '.tia.json')),
+    unmapped: [...unmapped].sort(),
   };
   writeJson(path.join(root, MAP_FILE), map);
   return map;
