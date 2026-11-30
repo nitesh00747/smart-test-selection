@@ -42,7 +42,7 @@ Same result with a bundled front end ([details](examples/bookshop/docs/EXPERIMEN
 ## Use it in your project
 
 ```bash
-npm i -D github:nitesh00747/smart-test-selection
+npm i -D github:nitesh00747/smart-test-selection#v1
 npx tia init        # a few questions -> .tia.json (+ CI workflow)
 ```
 
@@ -60,7 +60,7 @@ flowchart LR
 | 2️⃣ Node server | `node --import smart-test-selection/node server.js` (Java/.NET: a coverage collector) |
 | 3️⃣ Check | `npx tia doctor` says what's missing and how to fix it |
 | 4️⃣ Record | `npx tia record` → `.tia/map.json` |
-| 5️⃣ CI | `uses: nitesh00747/smart-test-selection@main` with `mode: record` on main, `select` on pull requests |
+| 5️⃣ CI | `uses: nitesh00747/smart-test-selection@v1` with `mode: record` on main, `select` on pull requests |
 
 📘 **[Adopt it in 30 minutes](docs/ADOPT.md)**, step by step with checkpoints.
 💡 Start in shadow mode: run the selected tests *and* the full suite for a few weeks, then switch.

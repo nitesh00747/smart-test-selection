@@ -16,7 +16,7 @@ other browsers keep running as they are).
 ## 1. Install (1 min)
 
 ```bash
-npm i -D github:nitesh00747/smart-test-selection
+npm i -D github:nitesh00747/smart-test-selection#v1
 ```
 
 ✔️ `npx tia --help` prints the commands.
@@ -137,7 +137,7 @@ npx tia run                        # run just those
 - uses: actions/checkout@v4
   with: { fetch-depth: 0 }
 # ... setup-node, npm ci, playwright install ...
-- uses: nitesh00747/smart-test-selection@main   # pin a commit or tag in real use
+- uses: nitesh00747/smart-test-selection@v1   # same version as the npm install (#v1)
   with:
     mode: ${{ github.event_name == 'push' && 'record' || 'select' }}
 ```
