@@ -70,7 +70,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # main: full run with coverage (and an audit of what selection would have skipped)
       # pull requests: only the affected tests (everything, until main has recorded a map)
-      - uses: nitesh00747/smart-test-selection@main
+      - uses: nitesh00747/smart-test-selection@v1
         with:
           mode: \${{ github.event_name == 'push' && 'record' || 'select' }}
 `;
