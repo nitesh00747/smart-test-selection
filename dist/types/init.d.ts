@@ -1,0 +1,7 @@
+import type { ServeMapping } from './config.js';
+/** testDir from playwright.config.*, or the usual folder names. */
+export declare function detectTestDir(root?: string): string;
+/** "/assets/=dist/assets/,/=public/" -> serve mappings */
+export declare function parseServe(text: string): ServeMapping[];
+export declare const WORKFLOW = "# Smart test selection: main records which code each test runs; pull requests run only the tests\n# their change can affect. Guide: https://github.com/nitesh00747/smart-test-selection/blob/main/docs/ADOPT.md\nname: UI tests\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\npermissions:\n  contents: read\n\njobs:\n  ui-tests:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with: { fetch-depth: 0 } # selection compares with the commit the map was recorded at\n      - uses: actions/setup-node@v4\n        with: { node-version: 22, cache: npm }\n      - run: npm ci\n      - run: npx playwright install --with-deps chromium\n      # main: full run with coverage (and an audit of what selection would have skipped)\n      # pull requests: only the affected tests (everything, until main has recorded a map)\n      - uses: nitesh00747/smart-test-selection@main\n        with:\n          mode: ${{ github.event_name == 'push' && 'record' || 'select' }}\n";
+export declare function init(args: string[], root?: string): Promise<void>;

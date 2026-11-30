@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Notes</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Notes</h1>
+      <form id="add">
+        <input id="text" placeholder="What needs doing?" aria-label="New note" />
+        <button type="submit">Add</button>
+      </form>
+      <p id="error" class="error" hidden></p>
+      <nav aria-label="Filter">
+        <button data-filter="all" class="active">All</button>
+        <button data-filter="active">Active</button>
+        <button data-filter="done">Done</button>
+      </nav>
+      <ul id="notes"></ul>
+      <p id="summary"></p>
+    </main>
+    <script type="module" src="/assets/app.js"></script>
+  </body>
+</html>

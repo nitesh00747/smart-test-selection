@@ -1,8 +1,7 @@
 {
   "name": "smart-test-selection",
-  "version": "0.1.0",
-  "description": "Test impact analysis for UI tests: run only the Playwright tests a code change can affect, and prove it's safe.",
-  "private": true,
+  "version": "0.2.0",
+  "description": "Run only the Playwright tests a code change can affect: test impact analysis from V8 coverage, with a measured safety record.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -13,17 +12,12 @@
     "url": "https://github.com/nitesh00747/smart-test-selection.git"
   },
   "scripts": {
-    "app": "node app/server.js",
+    "build": "tsx scripts/build.ts",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "node --import tsx --test \"test/*.test.ts\"",
-    "test:e2e": "playwright test",
-    "test:selected": "tsx src/cli.ts run",
-    "record": "tsx scripts/record.ts",
-    "select": "tsx src/cli.ts select",
-    "tia": "tsx src/cli.ts",
-    "bundle": "tsx scripts/bundle.ts",
-    "experiment": "tsx experiments/run.ts",
-    "typecheck": "tsc -p ."
+    "test:e2e": "npm run test:e2e --workspaces",
+    "typecheck": "tsc -p .",
+    "tia": "node dist/cli.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
@@ -31,5 +25,47 @@
     "esbuild": "^0.25.12",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3"
-  }
+  },
+  "keywords": [
+    "playwright",
+    "test impact analysis",
+    "test selection",
+    "coverage",
+    "ci"
+  ],
+  "bin": {
+    "tia": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./playwright": {
+      "types": "./dist/types/playwright.d.ts",
+      "default": "./dist/playwright.js"
+    },
+    "./node": {
+      "types": "./dist/types/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "action.yml",
+    "docs/ADOPT.md",
+    "docs/HOW-IT-WORKS.md"
+  ],
+  "peerDependencies": {
+    "@playwright/test": ">=1.40"
+  },
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    }
+  },
+  "workspaces": [
+    "examples/*"
+  ]
 }

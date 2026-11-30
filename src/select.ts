@@ -19,21 +19,10 @@
  *
  * When in doubt it runs more: missing a failing test is worse than running a few extra.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { DEFAULT_CONFIG, type Config } from './config.ts';
 import { insertionInsideFunction, intersects } from './coverage.ts';
 import type { FileChange } from './diff.ts';
 import type { CoverageMap, TestRecord } from './map.ts';
-
-export type Config = {
-  /** Folder with the Playwright tests */
-  testDir: string;
-  /** Regex for spec files */
-  testMatch: string;
-  /** Globs: a change here runs everything (added to the built-in list) */
-  runAll: string[];
-  /** Globs: a change here runs nothing */
-  ignore: string[];
-};
 
 /**
  * Always run everything for these, whatever .tia.json says. The tool's own files belong in .tia.json's
@@ -41,28 +30,6 @@ export type Config = {
  * so a change can't loosen its own selection either way.
  */
 export const BUILTIN_RUN_ALL = ['.tia.json', 'package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'npm-shrinkwrap.json', 'playwright.config.*'];
-
-export const DEFAULT_CONFIG: Config = {
-  testDir: 'e2e',
-  testMatch: '\\.spec\\.ts$',
-  runAll: [],
-  ignore: ['**/*.md', 'docs/**'],
-};
-
-/** .tia.json, or the defaults when there is none. A broken file is an error, not a silent fallback. */
-export function loadConfig(file = '.tia.json'): Config {
-  if (!existsSync(file)) return DEFAULT_CONFIG;
-  let raw: Partial<Config>;
-  try {
-    raw = JSON.parse(readFileSync(file, 'utf8'));
-  } catch (e) {
-    throw new Error(`${file} is not valid JSON: ${(e as Error).message}`);
-  }
-  for (const key of ['runAll', 'ignore'] as const) {
-    if (raw[key] !== undefined && !(Array.isArray(raw[key]) && raw[key]!.every((g) => typeof g === 'string'))) throw new Error(`${file}: "${key}" must be a list of globs`);
-  }
-  return { ...DEFAULT_CONFIG, ...raw };
-}
 
 /** Minimal glob: ** any path, * any name part, ? one character. */
 export function globToRegex(glob: string): RegExp {
@@ -114,6 +81,8 @@ export const fmtLines = (lines: number[]) => {
  * @param config  the selection config. Defaults to the one stored in the map (from the recorded
  *                commit), so a change can't loosen its own selection by editing .tia.json.
  */
+export { DEFAULT_CONFIG, loadConfig, type Config } from './config.ts';
+
 export function selectTests(changes: FileChange[], map: CoverageMap, config: Config = map.config ?? DEFAULT_CONFIG): Selection {
   const picked = new Map<string, SelectedTest>();
   const specFiles = new Set<string>();
@@ -150,6 +119,10 @@ export function selectTests(changes: FileChange[], map: CoverageMap, config: Con
     }
     if (paths.some((p) => p.startsWith(`${config.testDir}/`))) {
       runAllBecause.push(`${label} is shared test code (fixtures/helpers)`);
+      continue;
+    }
+    if (c.unparseable) {
+      runAllBecause.push(`${label} doesn't parse any more (a syntax error breaks everything that loads it)`);
       continue;
     }
     if (c.status === 'modified' && !c.baseLines.length && !c.insertions.length && (c.cosmetic || c.modeOnly)) {

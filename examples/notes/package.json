@@ -1,0 +1,13 @@
+{
+  "name": "notes-example",
+  "private": true,
+  "type": "module",
+  "description": "A notes app whose Playwright suite adopted smart-test-selection by following docs/ADOPT.md.",
+  "scripts": {
+    "app": "node scripts/build-web.mjs && node server/index.js",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "smart-test-selection": "file:../.."
+  }
+}

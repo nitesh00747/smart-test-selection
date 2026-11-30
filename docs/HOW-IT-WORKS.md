@@ -2,18 +2,23 @@
 
 ## 1. Record: which code does each test run?
 
-`npm run record` runs the whole suite once with coverage on. It refuses to start with uncommitted
-changes: a map describes exactly one commit, or its line numbers are wrong for every later diff.
+`tia record` runs the whole suite once with coverage on (`TIA_RECORD=1`). It refuses to start with
+uncommitted changes: a map describes exactly one commit, or its line numbers are wrong for every
+later diff. The Playwright fixture (`smart-test-selection/playwright`, `src/recorder.ts`) does the work.
 
-- **One app server per Playwright worker** (`e2e/app-server.ts`, free port). Workers never share
-  in-memory state, and each server's coverage belongs to the one test its worker is running, so
-  recording runs in parallel.
-- **Server code**: the app starts V8 *precise coverage* on itself before loading anything
-  (`app/server.js`, `TIA_COVERAGE=1`). After each test the recorder calls `POST /__tia/coverage`,
-  which returns the counts since the last call and resets them.
+- **Node server code**: the app is started with `--import smart-test-selection/node` (`src/node.ts`).
+  While recording, that starts V8 *precise coverage* before the app loads and opens a control
+  endpoint; after each test the fixture calls `POST /coverage`, which returns the counts since the
+  last call and resets them. The app's code doesn't change.
+- **One shared server, or one per worker**: with one shared server, tests must run one at a time
+  while recording (`"recordArgs": ["--workers=1"]`), or their coverage mixes. If every worker starts
+  its own app (the bookshop example), set the fixture `tiaServers` per worker and record in parallel.
+- **Other back ends**: a *collector* command dumps and resets coverage (JaCoCo, Cobertura, LCOV)
+  before and after each test (`src/formats.ts`). No function boundaries there, so file-level.
 - **Browser code**: Chromium's V8 coverage of the test's page. If the page runs a **bundle** (Vite,
   webpack, esbuild), its source map turns bundle coverage back into source-file coverage
-  (`src/sourcemap.ts`). Try it with `BUNDLE=1 npm run record`, which serves a minified esbuild bundle.
+  (`src/sourcemap.ts`). URLs become files through `"serve"` in `.tia.json`. Try it in the bookshop with
+  `BUNDLE=1 npx tia record`, which serves a minified esbuild bundle.
 - **Stylesheets**: Chromium's CSS coverage: which rules the page used.
 - **Everything else the test's browser contexts loaded** (other pages, popups, extra contexts,
   workers, HTML, images): there is no line coverage for those, so the whole file counts.
@@ -26,7 +31,7 @@ shows up as not executed (`src/coverage.ts`). Each test becomes a fragment in `.
 `build-map` merges them into `.tia/map.json` with the **commit** and the **selection config** in
 force at that commit.
 
-`npm run record -- --repeat-each=2` records twice and merges (a union of lines), so a branch that
+`npx tia record -- --repeat-each=2` records twice and merges (a union of lines), so a branch that
 depends on timing is more likely to be seen.
 
 ## 2. Diff: what changed since that commit?
@@ -45,7 +50,7 @@ depends on timing is more likely to be seen.
 | Change | Tests selected |
 |---|---|
 | Built-in run-all list: `.tia.json`, `package.json`, lock files, Playwright config | **all** |
-| Run-all list from `.tia.json` (here the tool's own `src/` and `scripts/`, `app/data/`, `app/server.js`, `tsconfig.json`) | **all** |
+| Run-all list from `.tia.json` (in the bookshop: `scripts/`, `app/data/`, `app/server.js`, `tsconfig.json`) | **all** |
 | Ignored (`*.md`, `docs/`); for a rename, both paths must be ignored | none |
 | A spec file | that whole file |
 | Other test code (fixtures, helpers) | **all** |
@@ -64,15 +69,16 @@ depends on timing is more likely to be seen.
 The config is read **from the map**, not from the working tree, and the run-all list is checked
 before the ignore list, so a change can't loosen its own selection. When in doubt it runs more.
 
-## 4. In CI
+## 4. In CI: the reusable action (`action.yml`)
 
-- **Push to `main`**: the full suite runs with coverage (`npm run record`), and the map is cached
+- **Push to `main`** (`mode: record`): the full suite runs with coverage, and the map is cached
   under the commit. Before that, the previous map's selection for this push is saved, and
   `tia audit` checks it against the full run: a failing test that selection would have skipped is
   reported as **MISSED BY SELECTION** and fails the job. `main` always runs everything.
-- **Pull request**: restore the newest map, then run the selector **from the base branch** (a git
-  worktree of the base commit) against the PR's files, and run only those tests. No map, or a map
-  commit missing from the checkout, means run everything.
+- **Pull request** (`mode: select`): restore the newest map and run only the selected tests. The
+  selector runs from the action's own copy (the ref in `uses:`), not from the pull request, so a
+  pull request can't change the rules it is judged by. No map, or a map commit missing from the
+  checkout, means run everything, with the reason in the job summary.
 
 ## Known limits
 

@@ -1,6 +1,0 @@
-{
-  "testDir": "e2e",
-  "testMatch": "\\.spec\\.ts$",
-  "runAll": ["src/**", "scripts/**", "app/data/**", "app/server.js", "tsconfig.json", ".gitattributes"],
-  "ignore": ["**/*.md", "docs/**", "LICENSE", ".github/**", "test/**", "experiments/**", ".gitignore"]
-}

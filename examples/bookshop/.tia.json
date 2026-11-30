@@ -1,0 +1,7 @@
+{
+  "testDir": "e2e",
+  "testMatch": "\\.spec\\.ts$",
+  "serve": [{ "url": "/", "dir": "app/public/" }],
+  "runAll": ["scripts/**", "app/data/**", "app/server.js", "tsconfig.json"],
+  "ignore": ["**/*.md", "docs/**", "experiments/**"]
+}
