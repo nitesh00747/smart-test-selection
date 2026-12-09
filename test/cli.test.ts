@@ -45,6 +45,30 @@ test('finding 23: audit flags failing tests the selection skipped', () => {
   assert.match(r.out, /still caught/);
 });
 
+test('audit: a skipped test that failed and then passed on a retry is reported as flaky, not missed', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tia-audit-'));
+  const sel = path.join(dir, 'sel.json');
+  writeFileSync(sel, JSON.stringify({ mode: 'some', keys: ['e2e/a.spec.ts:3'] }));
+  const res = path.join(dir, 'res.json');
+  const withFlaky = {
+    suites: [
+      {
+        specs: [
+          { file: 'a.spec.ts', line: 3, tests: [{ status: 'expected', results: [{ status: 'passed' }] }] },
+          { file: 'b.spec.ts', line: 4, tests: [{ status: 'flaky', results: [{ status: 'failed' }, { status: 'passed' }] }] },
+        ],
+      },
+    ],
+  };
+  writeFileSync(res, JSON.stringify(withFlaky));
+  const r = tia(['audit', sel, res]);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /Flaky, not counted: 1 test/);
+  assert.match(r.out, /e2e\/b\.spec\.ts:4/);
+  assert.match(r.out, /the full run passed/);
+  assert.doesNotMatch(r.out, /MISSED BY SELECTION/);
+});
+
 test('finding 6: there is no --since; the map commit is the only base', () => {
   assert.doesNotMatch(tia([]).out, /--since/);
   const r = execFileSyncSafe(['select', '--since', 'HEAD~1']);

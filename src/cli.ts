@@ -24,7 +24,7 @@ import { doctor } from './doctor.ts';
 import { init } from './init.ts';
 import { assertCleanTree, buildMap, FRAGMENTS_DIR, linesCoveredInFile, MAP_FILE, readMap, type CoverageMap } from './map.ts';
 import { npx } from './proc.ts';
-import { failingTests } from './report.ts';
+import { failingTests, flakyTests } from './report.ts';
 import { playwrightArgs, selectTests, selectedKeys, type Selection } from './select.ts';
 
 const [, , command, ...rest] = process.argv;
@@ -138,13 +138,21 @@ async function main() {
       const [selFile, resultsFile] = rest;
       if (!selFile || !resultsFile) throw new Error('Usage: tia audit <selection.json from `tia select --format json`> <Playwright JSON report of a full run>');
       const sel = JSON.parse(readFileSync(selFile, 'utf8')) as { mode: string; keys: string[] };
-      const failed = failingTests(JSON.parse(readFileSync(resultsFile, 'utf8')), loadConfig().testDir);
+      const report = JSON.parse(readFileSync(resultsFile, 'utf8'));
+      const testDir = loadConfig().testDir;
+      const failed = failingTests(report, testDir);
       if (sel.mode === 'all' || sel.keys === undefined) {
         console.log('Audit: the selection ran everything; nothing to check.');
         return;
       }
       const selected = new Set(sel.keys);
       const missed = failed.filter((k) => !selected.has(k));
+      // Failed, then passed on a retry: Playwright passes the run, so the audit only mentions them
+      const flakySkipped = flakyTests(report, testDir).filter((k) => !selected.has(k));
+      if (flakySkipped.length) {
+        console.log(`Flaky, not counted: ${flakySkipped.length} test(s) outside the selection failed and then passed on a retry:`);
+        for (const f of flakySkipped) console.log(`  * ${f}`);
+      }
       if (!failed.length) console.log('Audit: the full run passed; nothing to check.');
       else if (!missed.length) console.log(`Audit: all ${failed.length} failing test(s) were in the selection.`);
       else {

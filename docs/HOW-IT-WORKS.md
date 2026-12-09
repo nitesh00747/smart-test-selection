@@ -74,7 +74,9 @@ before the ignore list, so a change can't loosen its own selection. When in doub
 - **Push to `main`** (`mode: record`): the full suite runs with coverage, and the map is cached
   under the commit. Before that, the previous map's selection for this push is saved, and
   `tia audit` checks it against the full run: a failing test that selection would have skipped is
-  reported as **MISSED BY SELECTION** and fails the job. `main` always runs everything.
+  reported as **MISSED BY SELECTION** and fails the job. A skipped test that failed and then passed
+  on a retry is listed as flaky but doesn't fail the job, since Playwright passed the run. `main`
+  always runs everything.
 - **Pull request** (`mode: select`): restore the newest map and run only the selected tests. The
   selector runs from the action's own copy (the ref in `uses:`), not from the pull request, so a
   pull request can't change the rules it is judged by. No map, or a map commit missing from the

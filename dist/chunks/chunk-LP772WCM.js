@@ -14,16 +14,28 @@ function npx(args, options = {}) {
 }
 
 // src/report.ts
-function failingTests(report, testDir = "e2e") {
-  const failed = [];
+function outcome(t) {
+  if (t.status) return t.status === "unexpected" ? "failed" : t.status === "flaky" ? "flaky" : "ok";
+  const bad = (r) => r.status !== "passed" && r.status !== "skipped";
+  if (!t.results.some(bad)) return "ok";
+  return bad(t.results[t.results.length - 1]) ? "failed" : "flaky";
+}
+function specsWhere(report, testDir, keep) {
+  const keys = [];
   const walk = (s) => {
     for (const spec of s.specs ?? []) {
-      if (spec.tests.some((t) => t.results.some((r) => r.status !== "passed" && r.status !== "skipped"))) failed.push(`${testDir}/${spec.file}:${spec.line}`);
+      if (keep(spec.tests.map(outcome))) keys.push(`${testDir}/${spec.file}:${spec.line}`);
     }
     (s.suites ?? []).forEach(walk);
   };
   report.suites.forEach(walk);
-  return failed;
+  return keys;
+}
+function failingTests(report, testDir = "e2e") {
+  return specsWhere(report, testDir, (o) => o.includes("failed"));
+}
+function flakyTests(report, testDir = "e2e") {
+  return specsWhere(report, testDir, (o) => o.includes("flaky") && !o.includes("failed"));
 }
 
 // src/select.ts
@@ -191,6 +203,7 @@ function selectedKeys(sel, map) {
 export {
   npx,
   failingTests,
+  flakyTests,
   BUILTIN_RUN_ALL,
   selectTests,
   playwrightArgs,
