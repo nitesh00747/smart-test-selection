@@ -11,5 +11,5 @@ export { DEFAULT_CONFIG, fileForUrl, loadConfig, type Collector, type Config, ty
 export { changesSince, dirtyFiles, parseDiff, type FileChange } from './diff.ts';
 export { assertCleanTree, buildMap, MAP_FILE, readMap, type CoverageMap, type TestRecord } from './map.ts';
 export { BUILTIN_RUN_ALL, playwrightArgs, selectTests, selectedKeys, type Selection } from './select.ts';
-export { failingTests } from './report.ts';
+export { failingTests, flakyTests } from './report.ts';
 export { npx } from './proc.ts';

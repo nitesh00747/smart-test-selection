@@ -11,5 +11,5 @@ export { DEFAULT_CONFIG, fileForUrl, loadConfig, type Collector, type Config, ty
 export { changesSince, dirtyFiles, parseDiff, type FileChange } from './diff.js';
 export { assertCleanTree, buildMap, MAP_FILE, readMap, type CoverageMap, type TestRecord } from './map.js';
 export { BUILTIN_RUN_ALL, playwrightArgs, selectTests, selectedKeys, type Selection } from './select.js';
-export { failingTests } from './report.js';
+export { failingTests, flakyTests } from './report.js';
 export { npx } from './proc.js';
